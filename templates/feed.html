@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NudgeReads – Reading Check-ins</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: #faf9f6; color: #1a1a1a; line-height: 1.5; padding: 1rem; max-width: 720px; margin: 0 auto; }
+    h1 { font-size: 1.8rem; margin-bottom: 0.5rem; }
+    .flash { background: #f0f4ff; border: 1px solid #b3d4ff; padding: 0.5rem 1rem; border-radius: 6px; margin-bottom: 1rem; }
+    .auth-forms, .new-post { background: white; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); padding: 1.5rem; margin-bottom: 2rem; }
+    .auth-forms form { display: inline-block; margin-right: 1rem; }
+    input, textarea, button { font: inherit; }
+    input[type="text"], input[type="password"], input[type="number"], textarea { width: 100%; padding: 0.5rem; border: 1px solid #ccc; border-radius: 6px; margin-bottom: 0.5rem; }
+    button { background: #2563eb; color: white; border: none; padding: 0.5rem 1.2rem; border-radius: 8px; cursor: pointer; }
+    button:hover { background: #1d4ed8; }
+    .post { background: white; border-radius: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); padding: 1.2rem; margin-bottom: 1.2rem; }
+    .post .meta { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; font-size: 0.9rem; color: #666; }
+    .post .book-title { font-weight: 600; font-size: 1.1rem; }
+    .progress-bar { background: #e5e7eb; border-radius: 99px; height: 8px; margin: 0.5rem 0; width: 100%; }
+    .progress-bar .fill { background: #2563eb; height: 8px; border-radius: 99px; }
+    .post .content { margin: 0.5rem 0; word-wrap: break-word; }
+    .spoiler { filter: blur(5px); cursor: pointer; transition: filter 0.2s; }
+    .spoiler.revealed { filter: none; }
+    .post .actions { display: flex; gap: 1rem; font-size: 0.9rem; }
+    .actions form { display: inline; }
+    .actions a { color: #2563eb; text-decoration: none; }
+    .actions a:hover { text-decoration: underline; }
+    .badge { font-size: 0.75rem; background: #fef08a; padding: 0.2rem 0.6rem; border-radius: 99px; }
+    .abandoned { opacity: 0.6; }
+    .main-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; }
+    .main-header small { color: #666; }
+  </style>
+</head>
+<body>
+  <div class="main-header">
+    <h1>📚 NudgeReads</h1>
+    <div>
+      {% if current_user.is_authenticated %}
+        <span>{{ current_user.username }}</span>
+        <a href="{{ url_for('logout') }}" style="margin-left: 1rem; color: #ef4444;">Logout</a>
+      {% else %}
+        <a href="{{ url_for('login') }}" style="color: #2563eb;">Login / Register</a>
+      {% endif %}
+    </div>
+  </div>
+
+  {% with messages = get_flashed_messages() %}
+    {% if messages %}
+      <div class="flash">
+        {% for message in messages %}
+          <div>{{ message }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+
+  {% if not current_user.is_authenticated %}
+    <div class="auth-forms">
+      <form method="POST" action="{{ url_for('register') }}" style="margin-bottom: 0.5rem;">
+        <strong>Register</strong><br>
+        <input type="text" name="username" placeholder="Username" required>
+        <input type="password" name="password" placeholder="Password" required>
+        <button type="submit">Register</button>
+      </form>
+      <form method="POST" action="{{ url_for('login') }}">
+        <strong>Login</strong><br>
+        <input type="text" name="username" placeholder="Username" required>
+        <input type="password" name="password" placeholder="Password" required>
+        <button type="submit">Login</button>
+      </form>
+    </div>
+  {% endif %}
+
+  {% if current_user.is_authenticated %}
+    <div class="new-post">
+      <h3>New Reading Check-in</h3>
+      <form method="POST" action="{{ url_for('new_post') }}">
+        <input type="text" name="book_title" placeholder="Book title" required>
+        <input type="number" name="progress" placeholder="Progress % (0-100)" min="0" max="100" value="0">
+        <textarea name="content" rows="3" placeholder="Your thoughts (optional)"></textarea>
+        <label><input type="checkbox" name="is_spoiler"> Contains spoiler</label><br>
+        <label><input type="checkbox" name="abandoned"> I'm abandoning this book</label><br>
+        <button type="submit">Post Check-in</button>
+      </form>
+    </div>
+  {% endif %}
+
+  {% for post in posts %}
+    <div class="post {% if post.abandoned %}abandoned{% endif %}">
+      <div class="meta">
+        <span class="book-title">{{ post.book_title }}</span>
+        <span><a href="{{ url_for('view_post', post_id=post.id) }}">#{{ post.id }}</a> · {{ post.author.username }} · {{ post.created_at.strftime('%b %d') }}</span>
+      </div>
+      <div class="progress-bar">
+        <div class="fill" style="width: {{ post.progress }}%"></div>
+      </div>
+      <div><small>{{ post.progress }}% done</small></div>
+      {% if post.content %}
+        <div class="content {% if post.is_spoiler %}spoiler" onclick="this.classList.toggle('revealed')" title="Click to reveal{% endif %}">
+          {{ post.content }}
+        </div>
+      {% endif %}
+      {% if post.abandoned %}
+        <span class="badge">Abandoned</span>
+      {% endif %}
+      <div class="actions">
+        <form method="POST" action="{{ url_for('toggle_like', post_id=post.id) }}">
+          <button type="submit" style="background: none; border: none; cursor: pointer; color: #2563eb; padding: 0;">
+            ❤️ {{ post.like_count() }}
+          </button>
+        </form>
+        <a href="{{ url_for('view_post', post_id=post.id) }}">💬 {{ post.comment_count() }} comments</a>
+      </div>
+    </div>
+  {% else %}
+    <p style="color: #999;">No check-ins yet. {% if current_user.is_authenticated %}Add your first!{% endif %}</p>
+  {% endfor %}
+</body>
+</html>
