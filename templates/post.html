@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ post.book_title }} – NudgeReads</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: #faf9f6; color: #1a1a1a; line-height: 1.5; padding: 1rem; max-width: 720px; margin: 0 auto; }
+    .back-link { display: block; margin-bottom: 1rem; color: #2563eb; text-decoration: none; }
+    .post { background: white; border-radius: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); padding: 1.2rem; margin-bottom: 1.5rem; }
+    .post .meta { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; font-size: 0.9rem; color: #666; }
+    .post .book-title { font-weight: 600; font-size: 1.2rem; }
+    .progress-bar { background: #e5e7eb; border-radius: 99px; height: 8px; margin: 0.5rem 0; width: 100%; }
+    .progress-bar .fill { background: #2563eb; height: 8px; border-radius: 99px; }
+    .post .content { margin: 0.5rem 0; word-wrap: break-word; }
+    .spoiler { filter: blur(5px); cursor: pointer; transition: filter 0.2s; }
+    .spoiler.revealed { filter: none; }
+    .badge { font-size: 0.75rem; background: #fef08a; padding: 0.2rem 0.6rem; border-radius: 99px; }
+    .comment { border-left: 3px solid #e5e7eb; padding: 0.5rem 0.75rem; margin: 0.75rem 0; }
+    .comment .meta { font-size: 0.8rem; color: #666; }
+    .comment.reply { margin-left: 1.5rem; }
+    .comment-form { background: white; border-radius: 12px; padding: 1rem; margin-top: 1rem; }
+    textarea { width: 100%; padding: 0.5rem; border: 1px solid #ccc; border-radius: 6px; margin-bottom: 0.5rem; font: inherit; }
+    button { background: #2563eb; color: white; border: none; padding: 0.5rem 1.2rem; border-radius: 8px; cursor: pointer; }
+    button:hover { background: #1d4ed8; }
+    .actions form { display: inline; }
+    .actions button { background: none; border: none; color: #2563eb; cursor: pointer; padding: 0; }
+    .heading { display: flex; justify-content: space-between; align-items: center; }
+  </style>
+</head>
+<body>
+  <a href="{{ url_for('feed') }}" class="back-link">← Back to feed</a>
+
+  <div class="post {% if post.abandoned %}abandoned{% endif %}">
+    <div class="meta">
+      <span class="book-title">{{ post.book_title }}</span>
+      <span>by {{ post.author.username }} · {{ post.created_at.strftime('%b %d, %Y') }}</span>
+    </div>
+    <div class="progress-bar">
+      <div class="fill" style="width: {{ post.progress }}%"></div>
+    </div>
+    <div><small>{{ post.progress }}% done</small></div>
+    {% if post.content %}
+      <div class="content {% if post.is_spoiler %}spoiler" onclick="this.classList.toggle('revealed')" title="Click to reveal{% endif %}">
+        {{ post.content }}
+      </div>
+    {% endif %}
+    {% if post.abandoned %}
+      <span class="badge">Abandoned</span>
+    {% endif %}
+    <div class="actions">
+      <form method="POST" action="{{ url_for('toggle_like', post_id=post.id) }}">
+        <button type="submit">❤️ {{ post.like_count() }}</button>
+      </form>
+    </div>
+  </div>
+
+  <h3>Comments ({{ post.comment_count() }})</h3>
+  {% if current_user.is_authenticated %}
+    <div class="comment-form">
+      <form method="POST" action="{{ url_for('add_comment', post_id=post.id) }}">
+        <textarea name="content" rows="2" placeholder="Write a comment..." required></textarea>
+        <button type="submit">Comment</button>
+      </form>
+    </div>
+  {% else %}
+    <p><a href="{{ url_for('login') }}">Log in</a> to comment.</p>
+  {% endif %}
+
+  {% for comment in comments %}
+    <div class="comment">
+      <div class="meta">{{ comment.author.username }} · {{ comment.created_at.strftime('%b %d, %Y %H:%M') }}</div>
+      <div>{{ comment.content }}</div>
+      {% if current_user.is_authenticated %}
+        <form method="POST" action="{{ url_for('add_comment', post_id=post.id) }}" style="margin-top: 0.5rem;">
+          <input type="hidden" name="parent_id" value="{{ comment.id }}">
+          <textarea name="content" rows="1" placeholder="Reply..." style="width: 80%; display: inline-block;"></textarea>
+          <button type="submit" style="display: inline;">Reply</button>
+        </form>
+      {% endif %}
+      {% for reply in comment.replies %}
+        <div class="comment reply">
+          <div class="meta">{{ reply.author.username }} · {{ reply.created_at.strftime('%b %d, %Y %H:%M') }}</div>
+          <div>{{ reply.content }}</div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p style="color: #999;">No comments yet.</p>
+  {% endfor %}
+</body>
+</html>
+<!-- tweak -->
